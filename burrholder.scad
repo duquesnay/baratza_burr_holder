@@ -1,43 +1,103 @@
-// Include BOSL2 library
+/*
+ * BARATZA ENCORE BURR HOLDER
+ * ==========================
+ * Replacement burr holder for Baratza Encore coffee grinder.
+ * Designed for FDM 3D printing in PETG (recommended for flexibility & heat resistance).
+ *
+ * PART ANATOMY (printed upside down - top rings at build plate)
+ * ─────────────────────────────────────────────────────────────
+ *
+ *         ┌─────────────────┐  ─┐
+ *         │   TOP RINGS     │   │ top_rings_height (5mm)
+ *         │  (rubber seat)  │   │ - Ring1 (inner): holds rubber gasket
+ *         ├─────────────────┤  ─┤ - Ring2 (outer): structural support
+ *         │    SHOULDER     │   │ shoulder_height (3mm)
+ *         │  (transition)   │   │ - Flat transition zone
+ *    ═════╪═════════════════╪═══│ threads_z_position (5.5mm)
+ *    THREAD HELIX           │   │ - Triple-start trapezoidal thread
+ *    ═════╪═════════════════╪═══│ - Screws onto grinder body
+ *         │                 │   │
+ *         │  BOTTOM PARTS   │   │ bottom_height (11mm)
+ *         │                 │   │ - Cylindrical wall segments
+ *         │  [H]       [H]  │   │ - [H] Holders at 0° & 180° (guide millstone)
+ *         │       [R]       │   │ - [R] Retainers at 90° & 270° (lock millstone lip)
+ *         └─────────────────┘  ─┘
+ *
+ * COORDINATE SYSTEM
+ * - Origin at center bottom of the part
+ * - Z-axis pointing up (print direction is Z-down)
+ * - Angles: 0° = +X axis, counter-clockwise
+ *
+ * PRINTING NOTES
+ * - Print upside down (top rings on build plate) - no supports needed
+ * - 0.2mm layer height for smooth threading
+ * - PETG recommended (PLA too brittle for thin threaded sections)
+ *
+ * Source: https://github.com/duquesnay/baratza_burr_holder
+ * License: CC BY-NC-SA 4.0
+ */
+
+// =============================================================================
+// LIBRARIES
+// =============================================================================
 include <BOSL2/std.scad>
 include <BOSL2/threading.scad>
 
-// Quality settings
-$fa = 0.1;
-$fs = 0.4;
+// =============================================================================
+// RENDERING QUALITY
+// =============================================================================
+$fa = 0.1;  // Minimum angle for curved surfaces
+$fs = 0.4;  // Minimum segment size
 
-// Dimensions - Main structure
-outer_diameter = 51.6; // [51:0.05:53]
-bottom_radius = outer_diameter / 2;
-bottom_thickness = 1.7; // [1:0.1:2]
-bottom_internal_radius = bottom_radius - bottom_thickness;
+// =============================================================================
+// MAIN DIMENSIONS - Overall cylindrical body
+// =============================================================================
+outer_diameter = 51.6;                              // Outer diameter (fits grinder bore)
+bottom_radius = outer_diameter / 2;                 // Derived: outer radius
+bottom_thickness = 1.7;                             // Wall thickness
+bottom_internal_radius = bottom_radius - bottom_thickness;  // Inner radius
 
-
-// Parameters for upper ring
+// =============================================================================
+// TOP RINGS - Concentric rings that seat the rubber gasket
+// =============================================================================
+// Ring1 (inner): directly holds the rubber part
 top_ring1_outer_radius = 21;
 top_ring1_inner_radius = 18;
-top_rings_spacing = 2.5;    // Spacing between ring 1 and 2
-top_ring2_outer_radius = bottom_radius + 2;
+// Ring2 (outer): structural, flush with shoulder
+top_rings_spacing = 2.5;                            // Gap between ring1 and ring2
+top_ring2_outer_radius = bottom_radius + 2;         // Extends beyond body for grip
 
-
-// Parameters for upper tabs
+// =============================================================================
+// RUBBER TABS - Bridges connecting Ring1 to Ring2 (hold rubber in place)
+// =============================================================================
 rubber_tab_width = 2;
-rubber_tab_height = 3;  // Added to shoulder_height
-rubber_tab_angles = [45, 225];  // Angles around the circle where tabs are placed
+rubber_tab_height = 3;                              // Extends above rings
+rubber_tab_angles = [45, 225];                      // Positioned diagonally
 
-// Parameters for retainer tabs
-retainer_tab_contenance = 4.5; // Millstone has a 4mm lip, so .5 margin
+// =============================================================================
+// RETAINER TABS - Internal tabs that lock the millstone's lip
+// =============================================================================
+retainer_tab_contenance = 4.5;  // Height from bottom where tab starts (millstone lip = 4mm)
 
-// Heights - Sections
-top_rings_height = 5;
-shoulder_height = 3;
-bottom_height = 11;
-shoulder_extension = 1.5;
+// =============================================================================
+// VERTICAL HEIGHTS - Stack-up of main sections (from bottom to top)
+// =============================================================================
+bottom_height = 11;         // Main cylindrical body
+shoulder_height = 3;        // Transition between bottom and top
+top_rings_height = 5;       // Top ring section
+shoulder_extension = 1.5;   // (unused) reserved for future extension
 
-// Tabs - Dimensions
-side_holder_length = 1.2; // [1:0.1:2]
+// =============================================================================
+// HOLDER/TAB DIMENSIONS
+// =============================================================================
+side_holder_length = 1.2;   // Depth of internal holders
 
-// https://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Primitive_Solids
+// =============================================================================
+// UTILITY MODULES
+// =============================================================================
+
+// Triangular prism - used for grip features and retainer tabs
+// Reference: https://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Primitive_Solids
 module prism(l, w, h) {
     polyhedron(
     points = [[0, 0, 0], [l, 0, 0], [l, w, 0], [0, w, 0], [0, w, h], [l, w, h]],
@@ -104,7 +164,11 @@ module stable_tube(h, or1, ir1, or2 = undef, ir2 = undef, fn = $fn) {
     }
 }
 
-// Create the hollow top cylinder
+// =============================================================================
+// TOP SECTION - Rings and shoulder
+// =============================================================================
+
+// Ring1 (inner): seats directly on the rubber gasket
 module top_ring1(
 outer_radius = top_ring1_outer_radius,
 inner_radius = top_ring1_inner_radius,
@@ -113,7 +177,7 @@ height = top_rings_height
     tube(h = height, or = outer_radius, ir = inner_radius, center = false);
 }
 
-// Create a continuous vertical ring around the top cylinder with connectors
+// Ring2 (outer): structural ring with scalloped edge for grip and aesthetics
 module top_ring2(
 height = top_rings_height,
 base_spacing = top_rings_spacing, // should be refreing to connector origin
@@ -144,8 +208,7 @@ outer_radius = top_ring2_outer_radius  // Same as shoulder outer_radius default
 
 }
 
-// Create the shoulder transition part with reinforcement
-// @todo to refactor, using common variables, etc
+// Shoulder: flat ring connecting bottom cylinder to top rings
 module shoulder(
 height = shoulder_height,
 inner_radius = top_ring1_inner_radius,
@@ -155,17 +218,21 @@ outer_radius = bottom_radius
     tube(h = height, or = outer_radius, ir = inner_radius, center = false);
 }
 
-// Parameters for middle tab thread
-middle_tab_pitch = 2;
-middle_tab_thread_width = 0.8;  // Make thread thinner (1mm in total width)
-middle_tab_thread_depth = 2;    // Make thread thinner (1mm in total width)
-middle_tab_turns = 0.3;
-middle_tab_starts = 3;
-middle_tab_lead_in = 2;
-middle_tab_left_handed = true;
-thread_depth = 1.5;      // Standard depth for reliable threading
+// =============================================================================
+// THREAD HELIX - External thread that screws into grinder body
+// =============================================================================
+// Triple-start trapezoidal thread for quick engagement (less rotation needed)
+// Left-handed so clockwise rotation tightens when viewed from top
+middle_tab_pitch = 2;           // Distance between thread peaks (axial)
+middle_tab_thread_width = 0.8;  // (unused) Thread profile width
+middle_tab_thread_depth = 2;    // (unused) Thread profile depth
+middle_tab_turns = 0.3;         // Fraction of full rotation (0.3 = 108°)
+middle_tab_starts = 3;          // Triple-start = 3 thread helixes offset by 120°
+middle_tab_lead_in = 2;         // Tapered entry for easy engagement
+middle_tab_left_handed = true;  // Left-handed thread direction
+thread_depth = 1.5;             // Radial depth of thread grooves
 
-// Middle tab with helix angle for threading onto the grinder
+// Generates the external thread helix using BOSL2
 module tightening_thread() {
     // Use standard thread parameters that are known to work well
 
@@ -183,7 +250,15 @@ module tightening_thread() {
     );
 }
 
-// Create a segment of the hollow bottom cylinder
+// =============================================================================
+// BOTTOM PARTS - Segmented cylinder holding the millstone
+// =============================================================================
+// The bottom is split into segments for independent features:
+// - Holder segments (0°, 180°): vertical pillars with grip prisms to guide millstone
+// - Retainer segments (90°, 270°): tabs with vertical slits for flexibility
+// - Wall segments: plain cylinder arcs connecting the above
+
+// Creates an arc segment of the cylindrical wall
 module bottom_cylinder_segment(
 start_angle,
 end_angle,
@@ -200,7 +275,7 @@ height
                 square([outer_radius - inner_radius, height]);
 }
 
-// Create a holder segment with the millstone holder integrated
+// Holder segment: arc + vertical pillar with grip prisms to guide millstone insertion
 module millstone_holder_segment(
 angle_width = 60, // Angular width of the segment
 outer_radius = bottom_radius,
@@ -228,7 +303,7 @@ height_clearance = 0.1
     }
 }
 
-// Create a segment with millstone retaining tab and horizontal flexibility slots
+// Retainer segment: arc + triangular tab that locks millstone lip, with vertical slits for flex
 module millstone_retainer_tab_segment(
 angle_width,
 height = bottom_height,
@@ -261,7 +336,7 @@ slit_width = 1,
     }
 }
 
-// Create a single millstone tab
+// Triangular tab profile extruded horizontally (locks under millstone lip)
 module retainer_tab(
 width,
 depth,
@@ -272,7 +347,7 @@ height,
             polygon(points = [[0, 0], [depth, 0], [0, height]]);
 }
 
-// Create the bottom cylinder from segments with integrated holders and retainer tabs
+// Assembles all bottom segments: holders, retainers, and connecting walls
 module bottom_parts(
 outer_radius = bottom_radius,
 inner_radius = bottom_internal_radius,
@@ -346,7 +421,7 @@ height_clearance = 0.1
     }
 }
 
-// Create a single millstone holder with grips
+// Vertical pillar with triangular grip prisms on each side (guides millstone radially)
 module millstone_single_holder(
 // Physical dimensions
 wall_thickness = 1.5,
@@ -384,10 +459,14 @@ prism_z_level = 6
     }
 }
 
-// Position parameters for main components
-threads_z_position = 5.5;
+// =============================================================================
+// FINAL ASSEMBLY
+// =============================================================================
 
-// Assemble the complete body from all components
+threads_z_position = 5.5;  // Z height where thread helix starts (above bottom)
+
+// Assembles all components into the complete burr holder
+// Colors are for visualization in OpenSCAD preview (F5), not for export
 module body() {
     // @todo refactor this structure
     // Top section components
